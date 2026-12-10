@@ -5,6 +5,10 @@ pom.xml.releaseBackup
 pom.xml.versionsBackup
 pom.xml.next
 release.properties
+*.settings
+*.classpath
+*.project
+*.gitkeep
 
 # IntelliJ IDEA & VS Code
 .idea/
