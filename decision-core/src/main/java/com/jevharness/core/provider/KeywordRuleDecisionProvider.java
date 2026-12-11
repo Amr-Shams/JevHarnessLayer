@@ -1,5 +1,6 @@
 package com.jevharness.core.provider;
 
+import com.jevharness.core.contract.ContextItemSpec;
 import com.jevharness.core.contract.DecisionRequest;
 import com.jevharness.core.contract.InstructionSpec;
 import com.jevharness.core.contract.ModelTier;
@@ -14,7 +15,7 @@ import java.util.Map;
 
 /**
  * Zero-key offline baseline provider using simple keyword overlap for tools,
- * instructions, and prompt-length/keyword heuristics for model tiering.
+ * instructions, context items, and prompt heuristics for model tiering.
  */
 public final class KeywordRuleDecisionProvider implements DecisionProvider {
 
@@ -35,6 +36,11 @@ public final class KeywordRuleDecisionProvider implements DecisionProvider {
             instructionScores.put(instr.id(), scoreText(prompt, instr.id(), instr.description()));
         }
 
+        Map<String, Double> contextScores = new HashMap<>();
+        for (ContextItemSpec item : request.contextItems()) {
+            contextScores.put(item.id(), scoreText(prompt, item.id(), item.description()));
+        }
+
         Map<ModelTier, Double> tierScores = scoreTiers(prompt, request.authorizedTools().size());
 
         long latencyMs = (System.nanoTime() - startNanos) / 1_000_000L;
@@ -42,7 +48,8 @@ public final class KeywordRuleDecisionProvider implements DecisionProvider {
                 ProviderMeta.ok(MODEL_NAME, latencyMs, 0, 0),
                 toolScores,
                 tierScores,
-                instructionScores
+                instructionScores,
+                contextScores
         );
     }
 

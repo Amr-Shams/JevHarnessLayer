@@ -1,5 +1,6 @@
 package com.jevharness.spring;
 
+import com.jevharness.core.contract.ContextItemSpec;
 import com.jevharness.core.contract.DecisionRequest;
 import com.jevharness.core.contract.InstructionSpec;
 import com.jevharness.core.contract.ModelTier;
@@ -31,6 +32,7 @@ public final class SpringAiJevDecisionAdapter implements DecisionProvider {
 
     private static final String TOOL_PREFIX = "tool:";
     private static final String INSTR_PREFIX = "instr:";
+    private static final String CTX_PREFIX = "ctx:";
     private static final String TIER_KEY = "model_tier";
 
     private final DecisionModel decisionModel;
@@ -62,6 +64,13 @@ public final class SpringAiJevDecisionAdapter implements DecisionProvider {
                 );
             }
 
+            for (ContextItemSpec ctx : request.contextItems()) {
+                promptBuilder.question(
+                        CTX_PREFIX + ctx.id(),
+                        YesNoQuestion.of("Is " + ctx.kind() + " context '" + ctx.id() + "' needed? " + ctx.description())
+                );
+            }
+
             promptBuilder.question(
                     TIER_KEY,
                     ChoiceQuestion.of(
@@ -85,6 +94,12 @@ public final class SpringAiJevDecisionAdapter implements DecisionProvider {
             for (InstructionSpec instr : request.availableInstructions()) {
                 var answer = response.getYesNo(INSTR_PREFIX + instr.id());
                 instrScores.put(instr.id(), answer.getProbability());
+            }
+
+            Map<String, Double> contextScores = new HashMap<>();
+            for (ContextItemSpec ctx : request.contextItems()) {
+                var answer = response.getYesNo(CTX_PREFIX + ctx.id());
+                contextScores.put(ctx.id(), answer.getProbability());
             }
 
             Map<ModelTier, Double> tierScores = new EnumMap<>(ModelTier.class);
@@ -111,7 +126,8 @@ public final class SpringAiJevDecisionAdapter implements DecisionProvider {
                     ProviderMeta.ok(modelName, latencyMs, inputTokens, outputTokens),
                     toolScores,
                     tierScores,
-                    instrScores
+                    instrScores,
+                    contextScores
             );
         } catch (Exception ex) {
             long latencyMs = (System.nanoTime() - startNanos) / 1_000_000L;

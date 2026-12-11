@@ -1,5 +1,6 @@
 package com.jevharness.core;
 
+import com.jevharness.core.contract.ContextItemSpec;
 import com.jevharness.core.contract.DecisionRequest;
 import com.jevharness.core.contract.InstructionSpec;
 import com.jevharness.core.contract.ModelTier;
@@ -7,6 +8,7 @@ import com.jevharness.core.contract.ProviderMeta;
 import com.jevharness.core.contract.RawTurnDecision;
 import com.jevharness.core.contract.ToolSpec;
 import com.jevharness.core.contract.ValidatedTurnPlan;
+import com.jevharness.core.contract.VisibilityLevel;
 import com.jevharness.core.policy.PolicyConfig;
 import com.jevharness.core.policy.PolicyValidator;
 import org.junit.jupiter.api.Test;
@@ -70,5 +72,37 @@ class PolicyValidatorTest {
         assertEquals(ModelTier.FAST, plan.selectedTier());
         assertEquals(List.of("safety_rules"), plan.selectedInstructions().stream().map(InstructionSpec::id).toList());
         assertTrue(plan.droppedInstructionsByBudget().contains("refund_guide"));
+    }
+
+    @Test
+    void contextVisibilityDowngradesToSummaryUnderBudgetAndKeepsMandatoryFull() {
+        ContextItemSpec mandatoryHistory = new ContextItemSpec(
+                "latest_user_turn", ContextItemSpec.Kind.HISTORY, "Current issue", 300, 80, true
+        );
+        ContextItemSpec relevantDoc = new ContextItemSpec(
+                "refund_policy_doc", ContextItemSpec.Kind.DOCUMENT, "Refund policy", 400, 100, false
+        );
+        ContextItemSpec noisyToolResult = new ContextItemSpec(
+                "old_logs", ContextItemSpec.Kind.TOOL_RESULT, "Old stack trace", 500, 90, false
+        );
+
+        DecisionRequest request = new DecisionRequest(
+                "run-1", "sess-1", "task-3", 1, "refund please", Set.of(),
+                500, List.of(), List.of(), 0,
+                List.of(mandatoryHistory, relevantDoc, noisyToolResult), 450
+        );
+        RawTurnDecision raw = new RawTurnDecision(
+                ProviderMeta.ok("jev-1.13.0", 5L, 20, 3),
+                Map.of(),
+                Map.of(ModelTier.FAST, 0.9),
+                Map.of(),
+                Map.of("latest_user_turn", 0.0, "refund_policy_doc", 0.85, "old_logs", 0.10)
+        );
+
+        ValidatedTurnPlan plan = validator.validate(request, raw, PolicyConfig.DEFAULT);
+
+        assertEquals(2, plan.selectedContext().size());
+        assertEquals(VisibilityLevel.FULL, plan.selectedContext().get(0).level());
+        assertEquals(VisibilityLevel.SUMMARY, plan.selectedContext().get(1).level());
     }
 }

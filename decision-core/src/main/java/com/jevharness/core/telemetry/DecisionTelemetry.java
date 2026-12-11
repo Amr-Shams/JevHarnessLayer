@@ -43,6 +43,7 @@ public final class DecisionTelemetry {
             span.setAttribute("decision.tools.dropped_by_budget_count", toolPlan.droppedByBudget().size());
             span.setAttribute("decision.tier.selected", turnPlan.selectedTier().name());
             span.setAttribute("decision.instructions.selected_count", turnPlan.selectedInstructions().size());
+            span.setAttribute("decision.context.selected_count", turnPlan.selectedContext().size());
 
             if (toolPlan.fallbackReason() != null) {
                 span.setAttribute("decision.fallback_reason", toolPlan.fallbackReason());

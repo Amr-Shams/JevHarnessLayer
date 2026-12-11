@@ -5,7 +5,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Plain-JSON request envelope for a batched turn decision (tools, model tier, instructions).
+ * Plain-JSON request envelope for a batched turn decision
+ * (context visibility, tool disclosure, model tier, conditional instructions).
  */
 public record DecisionRequest(
         String runId,
@@ -17,7 +18,9 @@ public record DecisionRequest(
         int toolTokenBudget,
         List<ToolSpec> authorizedTools,
         List<InstructionSpec> availableInstructions,
-        int instructionTokenBudget
+        int instructionTokenBudget,
+        List<ContextItemSpec> contextItems,
+        int contextTokenBudget
 ) {
     public DecisionRequest {
         Objects.requireNonNull(runId, "runId must not be null");
@@ -27,11 +30,9 @@ public record DecisionRequest(
         sessionActiveTools = sessionActiveTools == null ? Set.of() : Set.copyOf(sessionActiveTools);
         authorizedTools = authorizedTools == null ? List.of() : List.copyOf(authorizedTools);
         availableInstructions = availableInstructions == null ? List.of() : List.copyOf(availableInstructions);
+        contextItems = contextItems == null ? List.of() : List.copyOf(contextItems);
     }
 
-    /**
-     * Convenience constructor for tool-selection-only requests (Milestone 1).
-     */
     public DecisionRequest(
             String runId,
             String sessionId,
@@ -43,6 +44,23 @@ public record DecisionRequest(
             List<ToolSpec> authorizedTools
     ) {
         this(runId, sessionId, taskId, turnIndex, userPrompt, sessionActiveTools,
-                toolTokenBudget, authorizedTools, List.of(), 0);
+                toolTokenBudget, authorizedTools, List.of(), 0, List.of(), 0);
+    }
+
+    public DecisionRequest(
+            String runId,
+            String sessionId,
+            String taskId,
+            int turnIndex,
+            String userPrompt,
+            Set<String> sessionActiveTools,
+            int toolTokenBudget,
+            List<ToolSpec> authorizedTools,
+            List<InstructionSpec> availableInstructions,
+            int instructionTokenBudget
+    ) {
+        this(runId, sessionId, taskId, turnIndex, userPrompt, sessionActiveTools,
+                toolTokenBudget, authorizedTools, availableInstructions, instructionTokenBudget,
+                List.of(), 0);
     }
 }
